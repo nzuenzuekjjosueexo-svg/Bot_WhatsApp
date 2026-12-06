@@ -1,0 +1,42 @@
+---
+description: Ne jamais supprimer la session WhatsApp (.wwebjs_auth) sans demande explicite de reset QR
+alwaysApply: true
+---
+
+# Préservation de la session WhatsApp
+
+## Règle stricte
+
+**Ne jamais supprimer** les dossiers suivants sauf si l'utilisateur demande **explicitement** une réinitialisation complète de la session (nouveau QR code) :
+
+- `.wwebjs_auth/` — session LocalAuth (évite de rescanner le QR)
+- `.wwebjs_cache/` — cache WhatsApp Web
+
+## Redémarrage / dépannage (TOUJOURS)
+
+Lors d'un `npm start`, redémarrage après crash, correction de bug, ou `auth timeout` :
+
+1. Tuer uniquement les processus `node` / `chrome` orphelins
+2. Supprimer **uniquement** `lockfile` ou `DevToolsActivePort` si besoin
+3. **JAMAIS** supprimer `.wwebjs_auth` ni `.wwebjs_cache` sur un simple redémarrage
+
+L'utilisateur refuse de rescanner le QR à chaque redémarrage.
+
+## Arrêt du bot (par défaut)
+
+Quand l'utilisateur demande d'arrêter / couper / stopper le bot :
+
+1. Terminer uniquement les processus `node` (index.js) et `chrome` liés à `wwebjs_auth`
+2. Supprimer le `lockfile` stale si le bot ne démarre pas (`browser is already running`)
+3. **Ne pas** supprimer `.wwebjs_auth` ni `.wwebjs_cache`
+
+## Déconnexion session (exception)
+
+Uniquement si l'utilisateur demande clairement de **couper la session**, **se déconnecter de WhatsApp**, ou **forcer un nouveau QR** :
+
+- Préférer `client.logout()` si le bot tourne encore
+- Supprimer `.wwebjs_auth` / `.wwebjs_cache` **seulement** après confirmation explicite que l'utilisateur accepte de rescanner le QR
+
+## Communication
+
+Avant toute suppression de session, avertir : *« Cela nécessitera un nouveau scan QR code. »*

@@ -1,0 +1,36 @@
+{
+  "name": "brook",
+  "version": "3.0.1",
+  "description": "BROOK — Assistant académique WhatsApp (IAI Libreville) : cerveau Llama/Groq, CORTEX (mémoire de cours), PHANTOM (baromètre émotionnel)",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js",
+    "test:supabase": "node scripts/test-supabase.js",
+    "test:media": "node scripts/test-media-flow.js",
+    "version:bump": "node scripts/bump-version.js"
+  },
+  "keywords": [
+    "whatsapp",
+    "bot",
+    "supabase",
+    "universite"
+  ],
+  "author": "",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.106.2",
+    "dotenv": "^17.4.2",
+    "mammoth": "^1.12.0",
+    "node-cron": "^4.2.1",
+    "pdf-parse": "^2.4.5",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "tesseract.js": "^7.0.0",
+    "whatsapp-web.js": "^1.34.7",
+    "xlsx": "^0.18.5"
+  }
+}

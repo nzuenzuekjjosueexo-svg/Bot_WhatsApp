@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brook — Dashboard Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            terminal: { bg: "#0a0e14", card: "#111820", border: "#1e2a3a", cyan: "#39c5cf" },
+          },
+          animation: {
+            "kpi-flash": "kpiFlash 300ms ease-out",
+            "pulse-slow": "pulse 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+          },
+          keyframes: {
+            kpiFlash: {
+              "0%": { borderColor: "#39c5cf", boxShadow: "0 0 12px rgba(57,197,207,0.45)" },
+              "100%": { borderColor: "#1e2a3a", boxShadow: "none" },
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body class="bg-terminal-bg text-slate-200 min-h-screen">
+  <div class="max-w-5xl mx-auto px-4 py-8">
+    <!-- En-tête -->
+    <header class="mb-8">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-3">
+        <div>
+          <h1 class="text-2xl font-bold text-terminal-cyan tracking-tight">Brook Analytics</h1>
+          <p class="text-slate-500 text-sm mt-1">Statistiques bot WhatsApp — temps réel</p>
+        </div>
+        <div class="flex flex-col items-end gap-1 text-sm">
+          <div id="live-indicator" class="flex items-center gap-2 text-orange-400">
+            <span id="live-dot" class="text-base">◐</span>
+            <span id="live-label">Synchronisation…</span>
+          </div>
+          <p class="text-slate-500 text-xs">
+            Dernière mise à jour : <span id="last-update" class="text-slate-400">—</span>
+          </p>
+        </div>
+      </div>
+      <div id="error-banner" class="hidden rounded-lg border border-red-500/40 bg-red-950/40 px-4 py-3 text-red-300 text-sm"></div>
+    </header>
+
+    <!-- KPI -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="kpi-grid">
+      <article id="card-total_commands" class="kpi-card rounded-xl border border-terminal-border bg-terminal-card p-5 transition-colors duration-300">
+        <p class="text-slate-500 text-xs uppercase tracking-wider mb-1">Commandes traitées</p>
+        <p id="val-total_commands" class="text-3xl font-bold text-white tabular-nums">—</p>
+      </article>
+      <article id="card-total_messages_sent" class="kpi-card rounded-xl border border-terminal-border bg-terminal-card p-5 transition-colors duration-300">
+        <p class="text-slate-500 text-xs uppercase tracking-wider mb-1">Messages envoyés</p>
+        <p id="val-total_messages_sent" class="text-3xl font-bold text-white tabular-nums">—</p>
+      </article>
+      <article id="card-media_saved" class="kpi-card rounded-xl border border-terminal-border bg-terminal-card p-5 transition-colors duration-300">
+        <p class="text-slate-500 text-xs uppercase tracking-wider mb-1">Médias sauvegardés</p>
+        <p id="val-media_saved" class="text-3xl font-bold text-white tabular-nums">—</p>
+      </article>
+      <article id="card-active_groups" class="kpi-card rounded-xl border border-terminal-border bg-terminal-card p-5 transition-colors duration-300">
+        <p class="text-slate-500 text-xs uppercase tracking-wider mb-1">Groupes actifs</p>
+        <p id="val-active_groups" class="text-3xl font-bold text-white tabular-nums">—</p>
+      </article>
+      <article id="card-class_infos_count" class="kpi-card rounded-xl border border-terminal-border bg-terminal-card p-5 transition-colors duration-300 sm:col-span-2 lg:col-span-1">
+        <p class="text-slate-500 text-xs uppercase tracking-wider mb-1">Clés indexées</p>
+        <p id="val-class_infos_count" class="text-3xl font-bold text-terminal-cyan tabular-nums">—</p>
+      </article>
+    </div>
+
+    <footer class="mt-10 text-center text-slate-600 text-xs">
+      <p>Realtime Supabase + polling 5 s · clé <code class="text-slate-500">anon</code> uniquement</p>
+    </footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const POLL_INTERVAL_MS = 5000;
+      const AGGRESSIVE_POLL_MS = 2000;
+      const COUNT_UP_MS = 350;
+
+      const KPI_KEYS = [
+        "total_commands",
+        "total_messages_sent",
+        "media_saved",
+        "active_groups",
+        "class_infos_count",
+      ];
+
+      let supabase = null;
+      let realtimeChannel = null;
+      let pollTimer = null;
+      let aggressiveTimer = null;
+      let reconnectTimer = null;
+      let fetchInFlight = false;
+      let realtimeSubscribed = false;
+      const REALTIME_RECONNECT_MS = 10000;
+
+      const snapshot = {
+        total_commands: null,
+        total_messages_sent: null,
+        media_saved: null,
+        active_groups: null,
+        class_infos_count: null,
+      };
+
+      const displayed = { ...snapshot };
+
+      function showError(msg) {
+        const el = document.getElementById("error-banner");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+      }
+
+      function formatTime(date) {
+        return date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      }
+
+      function setLastUpdate() {
+        document.getElementById("last-update").textContent = formatTime(new Date());
+      }
+
+      function setLiveStatus(status) {
+        const indicator = document.getElementById("live-indicator");
+        const dot = document.getElementById("live-dot");
+        const label = document.getElementById("live-label");
+
+        if (status === "SUBSCRIBED") {
+          realtimeSubscribed = true;
+          indicator.className = "flex items-center gap-2 text-emerald-400";
+          dot.textContent = "●";
+          label.textContent = "En direct";
+        } else {
+          realtimeSubscribed = false;
+          indicator.className = "flex items-center gap-2 text-orange-400";
+          dot.textContent = "◐";
+          label.textContent = "Synchronisation…";
+        }
+      }
+
+      function flashCard(key) {
+        const card = document.getElementById("card-" + key);
+        if (!card) return;
+        card.classList.remove("animate-kpi-flash");
+        void card.offsetWidth;
+        card.classList.add("animate-kpi-flash");
+      }
+
+      function animateCount(el, from, to) {
+        if (from === null || from === undefined || from === to) {
+          el.textContent = String(to);
+          return;
+        }
+        const start = performance.now();
+        const diff = to - from;
+        function tick(now) {
+          const t = Math.min(1, (now - start) / COUNT_UP_MS);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = String(Math.round(from + diff * eased));
+          if (t < 1) requestAnimationFrame(tick);
+          else el.textContent = String(to);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      function applyValue(key, rawValue) {
+        const value = Number(rawValue);
+        if (!Number.isFinite(value)) return;
+
+        if (snapshot[key] === value) return false;
+
+        const prev = snapshot[key];
+        snapshot[key] = value;
+
+        const el = document.getElementById("val-" + key);
+        if (!el) return true;
+
+        const fromDisplay = displayed[key];
+        displayed[key] = value;
+        animateCount(el, fromDisplay ?? prev ?? value, value);
+        flashCard(key);
+        return true;
+      }
+
+      function applyBotStatsRow(row) {
+        if (!row) return;
+        let changed = false;
+        ["total_commands", "total_messages_sent", "media_saved", "active_groups"].forEach((k) => {
+          if (applyValue(k, row[k])) changed = true;
+        });
+        if (changed) setLastUpdate();
+      }
+
+      function applyClassInfosCount(count) {
+        if (applyValue("class_infos_count", count)) setLastUpdate();
+      }
+
+      async function fetchClassInfosCount() {
+        const { count, error } = await supabase
+          .from("class_infos")
+          .select("*", { count: "exact", head: true });
+        if (error) throw new Error("class_infos : " + error.message);
+        return count ?? 0;
+      }
+
+      async function fetchAll() {
+        if (!supabase || fetchInFlight) return;
+        fetchInFlight = true;
+        try {
+          const [{ data: stats, error: statsErr }, keysCount] = await Promise.all([
+            supabase.from("bot_stats").select("*").eq("id", 1).maybeSingle(),
+            fetchClassInfosCount(),
+          ]);
+
+          if (statsErr) throw new Error("bot_stats : " + statsErr.message);
+
+          applyBotStatsRow(stats);
+          applyClassInfosCount(keysCount);
+        } catch (err) {
+          console.warn("[dashboard] fetch:", err.message);
+          showError("Erreur de lecture Supabase — " + err.message);
+        } finally {
+          fetchInFlight = false;
+        }
+      }
+
+      function startPolling(intervalMs) {
+        stopPolling();
+        pollTimer = setInterval(fetchAll, intervalMs);
+      }
+
+      function stopPolling() {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function startAggressivePolling() {
+        if (aggressiveTimer) return;
+        aggressiveTimer = setInterval(fetchAll, AGGRESSIVE_POLL_MS);
+      }
+
+      function stopAggressivePolling() {
+        if (aggressiveTimer) {
+          clearInterval(aggressiveTimer);
+          aggressiveTimer = null;
+        }
+      }
+
+      function scheduleRealtimeReconnect() {
+        if (reconnectTimer) return;
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          setupRealtime();
+        }, REALTIME_RECONNECT_MS);
+      }
+
+      function setupRealtime() {
+        if (realtimeChannel) {
+          supabase.removeChannel(realtimeChannel);
+          realtimeChannel = null;
+        }
+
+        realtimeChannel = supabase
+          .channel("dashboard-live", { config: { broadcast: { self: false } } })
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "bot_stats" },
+            (payload) => {
+              applyBotStatsRow(payload.new);
+            }
+          )
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "class_infos" },
+            () => { fetchClassInfosCount().then(applyClassInfosCount).catch(() => {}); }
+          )
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "class_infos" },
+            () => { fetchClassInfosCount().then(applyClassInfosCount).catch(() => {}); }
+          )
+          .on(
+            "postgres_changes",
+            { event: "DELETE", schema: "public", table: "class_infos" },
+            () => { fetchClassInfosCount().then(applyClassInfosCount).catch(() => {}); }
+          )
+          .subscribe((status) => {
+            console.log("[dashboard] realtime:", status);
+            setLiveStatus(status);
+
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+              startAggressivePolling();
+              scheduleRealtimeReconnect();
+            } else if (status === "SUBSCRIBED") {
+              stopAggressivePolling();
+            }
+          });
+      }
+
+      function init() {
+        const url = window.SUPABASE_URL;
+        const key = window.SUPABASE_ANON_KEY;
+
+        if (!url || !key || url.includes("xxxxxxxx") || key.endsWith("...")) {
+          showError(
+            "Copiez dashboard/config.example.js vers config.js et renseignez SUPABASE_URL + SUPABASE_ANON_KEY (clé anon uniquement)."
+          );
+          return;
+        }
+
+        supabase = window.supabase.createClient(url, key, {
+          realtime: { params: { eventsPerSecond: 10 } },
+        });
+
+        fetchAll();
+        startPolling(POLL_INTERVAL_MS);
+        setupRealtime();
+
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") fetchAll();
+        });
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

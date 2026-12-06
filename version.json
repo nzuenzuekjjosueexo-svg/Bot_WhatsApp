@@ -1,0 +1,84 @@
+{
+  "version": "3.0.1",
+  "build": 14,
+  "changelog": [
+    {
+      "date": "2026-06-19T00:00:00.000Z",
+      "version": "3.0.1",
+      "build": 14,
+      "description": "Brook mode activé via BROOK_MODE (défaut true)"
+    },
+    {
+      "date": "2026-05-31T00:00:00.000Z",
+      "version": "1.1.0",
+      "build": 1,
+      "description": "Version initiale : !anonyme corrigé, !admin, recherche floue !info, aide dynamique, versioning"
+    },
+    {
+      "date": "2026-05-31T19:03:35.969Z",
+      "version": "1.1.1",
+      "build": 2,
+      "description": "Mode silencieux Brook : erreurs en DM, modération éphémère 7s, commandes ! inconnues ignorées"
+    },
+    {
+      "date": "2026-05-31T19:05:02.781Z",
+      "version": "1.1.2",
+      "build": 3,
+      "description": "Mode silencieux Brook : erreurs en DM, modération éphémère 7s, commandes ! inconnues ignorées"
+    },
+    {
+      "date": "2026-06-01T20:19:13.803Z",
+      "version": "1.1.3",
+      "build": 4,
+      "description": "Catch-up privé admin, filtres pertinence, smart tagging, session préservée au redémarrage"
+    },
+    {
+      "date": "2026-06-01T20:32:14.364Z",
+      "version": "1.2.0",
+      "build": 5,
+      "description": "OCR Tesseract sur !garder + résumé Gemini après reconnexion"
+    },
+    {
+      "date": "2026-06-10T10:06:18.618Z",
+      "version": "1.3.0",
+      "build": 6,
+      "description": "Commande !oublier, médias via Supabase Storage (media_path), filtre insultes regex \\b"
+    },
+    {
+      "date": "2026-06-10T10:17:16.802Z",
+      "version": "1.4.0",
+      "build": 7,
+      "description": "Garde 15 min résumé Gemini, rappels échéances J-3/J-1 (cron 19h), mode !quiz 60s"
+    },
+    {
+      "date": "2026-06-10T10:21:02.156Z",
+      "version": "1.4.1",
+      "build": 8,
+      "description": "Charte Terminal Pro — refonte messages.js (encadrés, icônes, rapports aérés)"
+    },
+    {
+      "date": "2026-06-10T10:45:18.701Z",
+      "version": "1.4.2",
+      "build": 9,
+      "description": "genererCadrePro monospace (`), smart tagging enrichi, dédoublonnage catch-up"
+    },
+    {
+      "date": "2026-06-10T10:53:16.173Z",
+      "version": "1.4.3",
+      "build": 10,
+      "description": "Dashboard analytics : bot_stats tracking + SPA dashboard/"
+    },
+    {
+      "date": "2026-06-10T10:54:06.232Z",
+      "version": "1.4.4",
+      "build": 11,
+      "description": "Dashboard : Realtime + polling 5s, indicateur live"
+    },
+    {
+      "date": "2026-06-10T19:49:38.349Z",
+      "version": "1.4.5",
+      "build": 12,
+      "description": "Sécurité !groupeid/!setup admin, !anonyme vérif membre groupe, fix cadre emoji FE0F"
+    }
+  ]
+}

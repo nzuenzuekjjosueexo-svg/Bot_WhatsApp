@@ -1,0 +1,17 @@
+node_modules/
+.env
+.bot_state.json
+.wwebjs_auth/
+.wwebjs_cache/
+qr-code.png
+setup-a-completer.txt
+*.log
+.DS_Store
+dashboard/config.js
+
+# Noms affichables des admins — données personnelles, jamais versionnées
+admins-names.json
+
+# Données de langue Tesseract — téléchargement manuel (voir README)
+assets/fra.traineddata
+fra.traineddata
